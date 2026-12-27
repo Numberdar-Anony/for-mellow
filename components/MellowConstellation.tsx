@@ -270,8 +270,8 @@ export default function MellowConstellation() {
           })}
         </g>
 
-        {/* Active illuminated constellation lines drawn in when stars are lit */}
-        <g filter={`url(#line-glow-${mode})`}>
+        {/* Active illuminated constellation lines drawn in when stars are lit (dual-stroke glow, no expensive feGaussianBlur) */}
+        <g>
           {EDGES.map((edge) => {
             const a = starById[edge.from];
             const b = starById[edge.to];
@@ -280,20 +280,33 @@ export default function MellowConstellation() {
             if (!bothLit) return null;
 
             return (
-              <motion.line
-                key={`lit-${mode}-${edge.from}-${edge.to}`}
-                x1={getX(a)}
-                y1={getY(a)}
-                x2={getX(b)}
-                y2={getY(b)}
-                stroke={letterDone ? '#ffd7e6' : '#f7a5c5'}
-                strokeWidth={letterDone ? (mode === 'desktop' ? 2.1 : 2.6) : (mode === 'desktop' ? 1.45 : 1.85)}
-                strokeOpacity={letterDone ? 0.92 : 0.78}
-                strokeLinecap="round"
-                initial={{ pathLength: 0, opacity: 0 }}
-                animate={{ pathLength: 1, opacity: 1 }}
-                transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              />
+              <g key={`lit-${mode}-${edge.from}-${edge.to}`}>
+                <motion.line
+                  x1={getX(a)}
+                  y1={getY(a)}
+                  x2={getX(b)}
+                  y2={getY(b)}
+                  stroke={letterDone ? 'rgba(255, 190, 220, 0.28)' : 'rgba(247, 165, 197, 0.22)'}
+                  strokeWidth={letterDone ? (mode === 'desktop' ? 6.5 : 8) : (mode === 'desktop' ? 4.8 : 6)}
+                  strokeLinecap="round"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                />
+                <motion.line
+                  x1={getX(a)}
+                  y1={getY(a)}
+                  x2={getX(b)}
+                  y2={getY(b)}
+                  stroke={letterDone ? '#ffd7e6' : '#f7a5c5'}
+                  strokeWidth={letterDone ? (mode === 'desktop' ? 2.1 : 2.6) : (mode === 'desktop' ? 1.45 : 1.85)}
+                  strokeOpacity={letterDone ? 0.94 : 0.8}
+                  strokeLinecap="round"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                />
+              </g>
             );
           })}
         </g>
@@ -358,27 +371,23 @@ export default function MellowConstellation() {
                   fill={isActive ? 'rgba(255, 235, 244, 0.42)' : isLit ? 'rgba(251, 146, 185, 0.28)' : 'rgba(235, 210, 255, 0.14)'}
                 />
 
-                {/* 4-point diamond star shape */}
-                <motion.path
+                {/* 4-point diamond star shape (CSS twinkle for zero JS overhead) */}
+                <path
                   d={starPath}
                   fill={isActive ? '#ffffff' : isLit ? '#ffe2ee' : '#cdb9e8'}
-                  filter={isLit ? `url(#star-glow-${mode})` : undefined}
-                  animate={
+                  className={isLit ? undefined : 'star-twinkle-svg'}
+                  style={
                     isLit
-                      ? { scale: isActive ? 1.18 : 1, opacity: 1 }
-                      : { opacity: [0.42, 0.92, 0.42], scale: [0.9, 1.08, 0.9] }
-                  }
-                  transition={
-                    isLit
-                      ? { duration: 0.35, ease: 'easeOut' }
-                      : {
-                          repeat: Infinity,
-                          duration: 2.6 + (star.phase % 2.1),
-                          delay: star.phase * 0.35,
-                          ease: 'easeInOut',
+                      ? {
+                          transformBox: 'fill-box',
+                          transformOrigin: 'center',
+                          transform: isActive ? 'scale(1.18)' : 'scale(1)',
                         }
+                      : ({
+                          '--twinkle-dur': `${(2.6 + (star.phase % 2.1)).toFixed(2)}s`,
+                          '--twinkle-delay': `${(star.phase * 0.35).toFixed(2)}s`,
+                        } as React.CSSProperties)
                   }
-                  style={{ transformOrigin: `${x}px ${y}px` }}
                 />
 
                 {/* Generous invisible hit target for easy mobile tapping */}
@@ -403,33 +412,37 @@ export default function MellowConstellation() {
             'radial-gradient(ellipse 75% 65% at 50% 42%, #1d1030 0%, #10081c 52%, #06030b 100%)',
         }}
       >
-        {/* Twinkling ambient background dust */}
+        {/* Twinkling ambient background dust (pure CSS, zero JS RAF cost) */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           {AMBIENT_STARS.map((s) => (
-            <motion.span
+            <span
               key={s.id}
-              className="absolute rounded-full"
-              style={{
-                left: s.left,
-                top: s.top,
-                width: s.size,
-                height: s.size,
-                backgroundColor: s.color,
-              }}
-              animate={{ opacity: [0.18, 0.85, 0.18] }}
-              transition={{
-                repeat: Infinity,
-                duration: Number(s.duration),
-                delay: Number(s.delay),
-                ease: 'easeInOut',
-              }}
+              className="absolute rounded-full star-twinkle"
+              style={
+                {
+                  left: s.left,
+                  top: s.top,
+                  width: s.size,
+                  height: s.size,
+                  backgroundColor: s.color,
+                  '--twinkle-dur': `${s.duration}s`,
+                  '--twinkle-delay': `${s.delay}s`,
+                } as React.CSSProperties
+              }
             />
           ))}
         </div>
 
-        {/* Soft rose-lavender nebula glows */}
-        <div className="absolute -top-20 left-1/4 w-72 h-72 rounded-full bg-rose-500/10 blur-[110px] pointer-events-none" />
-        <div className="absolute -bottom-24 right-1/4 w-80 h-80 rounded-full bg-purple-500/10 blur-[120px] pointer-events-none" />
+        {/* Soft rose-lavender nebula glows (pure gradients, no blur filters) */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: [
+              'radial-gradient(circle at 28% 12%, rgba(244, 63, 94, 0.12) 0%, transparent 42%)',
+              'radial-gradient(circle at 75% 88%, rgba(168, 85, 247, 0.12) 0%, transparent 45%)',
+            ].join(', '),
+          }}
+        />
 
         {/* Header */}
         <div className="relative z-10 text-center mb-6 sm:mb-8">

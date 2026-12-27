@@ -25,18 +25,17 @@ const seededRandom = (seed: number) => {
   };
 };
 
-// High-DPI multilingual "I love you" CanvasTexture for rose petals
-function createPetalTextTexture(variantIndex: number): THREE.CanvasTexture {
-  const size = 1024;
+// High-DPI multilingual "I love you" CanvasTexture for rose petals (no slow shadowBlur — shader adds glow)
+function createPetalTextTexture(variantIndex: number, size: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, size, size);
 
+  const scale = size / 1024;
   const rand = seededRandom(42 + variantIndex * 997);
   const pool = [...LOVE_LANGUAGES];
-  // Rotate & lightly shuffle so every petal highlights different languages
   const offset = (variantIndex * 37) % pool.length;
   const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
   for (let i = rotated.length - 1; i > 0; i--) {
@@ -44,7 +43,6 @@ function createPetalTextTexture(variantIndex: number): THREE.CanvasTexture {
     [rotated[i], rotated[j]] = [rotated[j], rotated[i]];
   }
 
-  // Ensure a few universally recognizable phrases appear near the glowing upper rim
   const featured = [
     "I love you",
     "Je t'aime",
@@ -62,7 +60,7 @@ function createPetalTextTexture(variantIndex: number): THREE.CanvasTexture {
     "Seni seviyorum",
   ];
 
-  const rows = 27;
+  const rows = 26;
   const rowStep = size / rows;
   let cursor = 0;
 
@@ -70,12 +68,12 @@ function createPetalTextTexture(variantIndex: number): THREE.CanvasTexture {
   ctx.textAlign = 'left';
 
   for (let r = 0; r < rows; r++) {
-    const v = 1 - r / (rows - 1); // 1 at top (outer rim), 0 at bottom (base)
-    const fontSize = Math.round(25 + (1 - Math.abs(v - 0.72)) * 9 + (rand() - 0.5) * 3);
+    const v = 1 - r / (rows - 1);
+    const fontSize = Math.max(12, Math.round((25 + (1 - Math.abs(v - 0.72)) * 9 + (rand() - 0.5) * 3) * scale));
     const y = (r + 0.55) * rowStep;
-    let x = -rand() * 140;
+    let x = -rand() * 140 * scale;
 
-    while (x < size + 80) {
+    while (x < size + 80 * scale) {
       let phrase: string;
       if (r >= 1 && r <= 12 && rand() < 0.24) {
         phrase = featured[Math.floor(rand() * featured.length)];
@@ -88,36 +86,34 @@ function createPetalTextTexture(variantIndex: number): THREE.CanvasTexture {
       const weight = rand() > 0.55 ? '500 ' : '400 ';
       ctx.font = `${italic}${weight}${fontSize}px ${SERIF_STACK}`;
 
-      const alpha = Math.max(0.28, Math.min(1, 0.38 + Math.pow(v, 0.75) * 0.62 - rand() * 0.14));
-      const glowAlpha = Math.max(0.2, alpha * 0.68);
-      ctx.shadowColor = `rgba(255, 168, 204, ${glowAlpha.toFixed(2)})`;
-      ctx.shadowBlur = v > 0.7 ? 10 : 5;
+      const alpha = Math.max(0.32, Math.min(1, 0.42 + Math.pow(v, 0.75) * 0.58 - rand() * 0.12));
       ctx.fillStyle = `rgba(255, 240, 246, ${alpha.toFixed(2)})`;
       ctx.fillText(phrase, x, y);
 
       const width = ctx.measureText(phrase).width;
-      x += width + 22 + rand() * 20;
+      x += width + (20 + rand() * 18) * scale;
     }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
 
 // High-DPI emerald/mint "I love you" CanvasTexture for stem & leaves
-function createFoliageTextTexture(repeatX = 1, repeatY = 1, fontPx = 28): THREE.CanvasTexture {
-  const size = 1024;
+function createFoliageTextTexture(repeatX = 1, repeatY = 1, fontPx = 28, size = 512): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, size, size);
 
+  const scale = size / 1024;
+  const scaledFont = Math.max(12, Math.round(fontPx * scale));
   const rand = seededRandom(143 + fontPx * 31);
-  const rows = Math.floor(size / (fontPx * 1.18));
+  const rows = Math.floor(size / (scaledFont * 1.22));
   let idx = 0;
 
   ctx.textBaseline = 'middle';
@@ -125,18 +121,16 @@ function createFoliageTextTexture(repeatX = 1, repeatY = 1, fontPx = 28): THREE.
 
   for (let r = 0; r < rows; r++) {
     const y = (r + 0.5) * (size / rows);
-    let x = -rand() * 120;
-    while (x < size + 80) {
+    let x = -rand() * 100 * scale;
+    while (x < size + 60 * scale) {
       const phrase = LOVE_LANGUAGES[idx % LOVE_LANGUAGES.length].text;
       idx++;
       const italic = rand() > 0.35 ? 'italic ' : '';
-      ctx.font = `${italic}500 ${fontPx}px ${SERIF_STACK}`;
-      const alpha = 0.6 + rand() * 0.4;
-      ctx.shadowColor = `rgba(145, 240, 196, ${(alpha * 0.65).toFixed(2)})`;
-      ctx.shadowBlur = 7;
+      ctx.font = `${italic}500 ${scaledFont}px ${SERIF_STACK}`;
+      const alpha = 0.65 + rand() * 0.35;
       ctx.fillStyle = `rgba(220, 255, 238, ${alpha.toFixed(2)})`;
       ctx.fillText(phrase, x, y);
-      x += ctx.measureText(phrase).width + 20;
+      x += ctx.measureText(phrase).width + 18 * scale;
     }
   }
 
@@ -145,7 +139,7 @@ function createFoliageTextTexture(repeatX = 1, repeatY = 1, fontPx = 28): THREE.
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 2;
   tex.needsUpdate = true;
   return tex;
 }
@@ -464,9 +458,9 @@ export default function LoveRose() {
     isMacroView: false,
     showHeadline: true,
     manualYaw: -0.2,
-    manualPitch: 0.32,
+    manualPitch: 0.56,
     manualDist: 8.6,
-    manualTargetY: -0.75,
+    manualTargetY: -0.35,
     isDragging: false,
     lastX: 0,
     lastY: 0,
@@ -506,16 +500,17 @@ export default function LoveRose() {
 
     const width = host.clientWidth || 800;
     const height = host.clientHeight || 680;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isMobile = width < 640;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, -0.35, 9.6);
+    camera.position.set(0, 0.35, 9.2);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !isMobile,
       alpha: true,
-      powerPreference: 'high-performance',
+      powerPreference: 'default',
     });
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height);
@@ -523,13 +518,14 @@ export default function LoveRose() {
     host.appendChild(renderer.domElement);
 
     const roseGroup = new THREE.Group();
-    roseGroup.position.set(0, 0.55, 0);
+    roseGroup.position.set(0, 0.86, 0);
     scene.add(roseGroup);
 
-    // Build textures
-    const petalTextures = [0, 1, 2, 3].map((v) => createPetalTextTexture(v));
-    const stemTexture = createFoliageTextTexture(2, 6, 30);
-    const leafTexture = createFoliageTextTexture(1, 1, 26);
+    // Build textures (lighter on mobile, zero slow shadowBlur)
+    const texSize = isMobile ? 512 : 768;
+    const petalTextures = [0, 1, 2].map((v) => createPetalTextTexture(v, texSize));
+    const stemTexture = createFoliageTextTexture(2, 5, 30, 512);
+    const leafTexture = createFoliageTextTexture(1, 1, 26, 512);
 
     // -----------------------------------------
     // 1. MULTI-WHORL 3D PARAMETRIC ROSE PETALS
@@ -542,12 +538,12 @@ export default function LoveRose() {
     ];
 
     const whorls = [
-      { count: 6, scale: 0.72, baseR: 0.06, boostR: 0.07, baseY: 0.10, closedTilt: 0.12, openTilt: 0.30, geoIdx: 0, shade: 0.72 },
-      { count: 7, scale: 0.90, baseR: 0.11, boostR: 0.12, baseY: 0.04, closedTilt: 0.20, openTilt: 0.48, geoIdx: 0, shade: 0.80 },
-      { count: 8, scale: 1.08, baseR: 0.17, boostR: 0.17, baseY: -0.02, closedTilt: 0.29, openTilt: 0.68, geoIdx: 1, shade: 0.88 },
-      { count: 10, scale: 1.24, baseR: 0.23, boostR: 0.22, baseY: -0.08, closedTilt: 0.38, openTilt: 0.90, geoIdx: 2, shade: 0.94 },
-      { count: 11, scale: 1.40, baseR: 0.29, boostR: 0.26, baseY: -0.15, closedTilt: 0.47, openTilt: 1.12, geoIdx: 3, shade: 1.0 },
-      { count: 12, scale: 1.54, baseR: 0.34, boostR: 0.30, baseY: -0.22, closedTilt: 0.56, openTilt: 1.32, geoIdx: 3, shade: 1.04 },
+      { count: 6, scale: 0.72, baseR: 0.06, boostR: 0.07, baseY: 0.10, closedTilt: 0.12, openTilt: 0.28, geoIdx: 0, shade: 0.72 },
+      { count: 7, scale: 0.90, baseR: 0.11, boostR: 0.11, baseY: 0.04, closedTilt: 0.20, openTilt: 0.44, geoIdx: 0, shade: 0.80 },
+      { count: 8, scale: 1.06, baseR: 0.17, boostR: 0.15, baseY: -0.02, closedTilt: 0.28, openTilt: 0.62, geoIdx: 1, shade: 0.88 },
+      { count: 9, scale: 1.20, baseR: 0.22, boostR: 0.19, baseY: -0.08, closedTilt: 0.36, openTilt: 0.80, geoIdx: 2, shade: 0.94 },
+      { count: 10, scale: 1.32, baseR: 0.27, boostR: 0.22, baseY: -0.14, closedTilt: 0.44, openTilt: 0.96, geoIdx: 3, shade: 1.0 },
+      { count: 10, scale: 1.44, baseR: 0.32, boostR: 0.25, baseY: -0.20, closedTilt: 0.52, openTilt: 1.12, geoIdx: 3, shade: 1.04 },
     ];
 
     const petals: PetalEntry[] = [];
@@ -605,10 +601,10 @@ export default function LoveRose() {
     // -----------------------------------------
     const stemCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, -0.22, 0),
-      new THREE.Vector3(0.08, -1.2, 0.04),
-      new THREE.Vector3(-0.08, -2.5, 0.14),
-      new THREE.Vector3(-0.42, -3.75, 0.22),
-      new THREE.Vector3(-0.72, -4.85, 0.28),
+      new THREE.Vector3(0.06, -0.95, 0.04),
+      new THREE.Vector3(-0.08, -1.85, 0.12),
+      new THREE.Vector3(-0.34, -2.65, 0.18),
+      new THREE.Vector3(-0.56, -3.30, 0.22),
     ]);
     const stemGeo = new THREE.TubeGeometry(stemCurve, 44, 0.115, 16, false);
     const stemMat = new THREE.ShaderMaterial({
@@ -639,20 +635,20 @@ export default function LoveRose() {
       },
     });
 
-    // Small upper-right leaf
-    const leafRightPos = stemCurve.getPoint(0.32);
+    // Upper-right leaf rotated toward viewer so both leaves read clearly
+    const leafRightPos = stemCurve.getPoint(0.36);
     const leafRight = new THREE.Mesh(leafGeo, leafMat);
     leafRight.position.copy(leafRightPos);
-    leafRight.rotation.set(0.55, 0.35, -1.18);
-    leafRight.scale.set(0.86, 0.92, 0.86);
+    leafRight.rotation.set(0.38, -0.45, -1.02);
+    leafRight.scale.set(0.88, 0.94, 0.88);
     roseGroup.add(leafRight);
 
     // Larger lower-left leaf (mirrors the reel!)
-    const leafLeftPos = stemCurve.getPoint(0.54);
+    const leafLeftPos = stemCurve.getPoint(0.60);
     const leafLeft = new THREE.Mesh(leafGeo, leafMat);
     leafLeft.position.copy(leafLeftPos);
-    leafLeft.rotation.set(0.45, -0.35, 1.08);
-    leafLeft.scale.set(1.18, 1.24, 1.18);
+    leafLeft.rotation.set(0.38, 0.28, 1.05);
+    leafLeft.scale.set(1.08, 1.12, 1.08);
     roseGroup.add(leafLeft);
 
     // 5 slender calyx sepals beneath the bloom
@@ -672,7 +668,7 @@ export default function LoveRose() {
     // -----------------------------------------
     // 3. TWINKLING 4-POINT DIAMOND STARFIELD
     // -----------------------------------------
-    const starCount = 340;
+    const starCount = isMobile ? 180 : 260;
     const starPos = new Float32Array(starCount * 3);
     const starSize = new Float32Array(starCount);
     const starPhase = new Float32Array(starCount);
@@ -720,7 +716,7 @@ export default function LoveRose() {
     // -----------------------------------------
     // 4. MORPHING STARDUST CLOUD (INTRO -> ROSE)
     // -----------------------------------------
-    const dustCount = 3400;
+    const dustCount = isMobile ? 1100 : 1900;
     const dustStart = new Float32Array(dustCount * 3);
     const dustTarget = new Float32Array(dustCount * 3);
     const dustSize = new Float32Array(dustCount);
@@ -810,7 +806,7 @@ export default function LoveRose() {
     // -----------------------------------------
     // 5. SWEEPING ELLIPTICAL ORBITAL RIBBON
     // -----------------------------------------
-    const ribbonCount = 1200;
+    const ribbonCount = isMobile ? 420 : 700;
     const ribbonPos = new Float32Array(ribbonCount * 3);
     const ribbonSize = new Float32Array(ribbonCount);
     const ribbonPhase = new Float32Array(ribbonCount);
@@ -866,6 +862,10 @@ export default function LoveRose() {
     const io = new IntersectionObserver(
       ([entry]) => {
         stateRef.current.visible = entry.isIntersecting;
+        if (entry.isIntersecting && !rafId) {
+          lastNow = performance.now();
+          rafId = requestAnimationFrame(animate);
+        }
       },
       { threshold: 0.05 }
     );
@@ -876,19 +876,21 @@ export default function LoveRose() {
     // -----------------------------------------
     const camPos = new THREE.Vector3();
     const camLook = new THREE.Vector3();
-    const currentCamPos = new THREE.Vector3(0, -0.35, 9.6);
-    const currentCamLook = new THREE.Vector3(0, -0.65, 0);
+    const currentCamPos = new THREE.Vector3(0, 0.35, 9.2);
+    const currentCamLook = new THREE.Vector3(0, -0.35, 0);
 
     let rafId = 0;
     let lastNow = performance.now();
     let elapsedTotal = 0;
 
     const animate = (now: number) => {
+      if (!stateRef.current.visible) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const dt = Math.min(0.05, (now - lastNow) / 1000);
       lastNow = now;
-
-      if (!stateRef.current.visible) return;
 
       elapsedTotal += dt;
       const st = stateRef.current;
@@ -1099,8 +1101,8 @@ export default function LoveRose() {
     setIsMacroView((prev) => {
       const next = !prev;
       stateRef.current.manualDist = next ? 2.55 : 8.6;
-      stateRef.current.manualPitch = next ? 0.88 : 0.34;
-      stateRef.current.manualTargetY = next ? 0.55 : -0.75;
+      stateRef.current.manualPitch = next ? 0.88 : 0.56;
+      stateRef.current.manualTargetY = next ? 0.85 : -0.35;
       return next;
     });
   };

@@ -1,10 +1,51 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ALL_MEDIA, MediaItem } from '@/lib/constants';
 import { Play, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+
+function LazyVideoPreview({ src }: { src: string }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShouldLoad(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '240px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <div ref={hostRef} className="w-full h-full bg-gradient-to-br from-neutral-900 via-[#1a0d18] to-neutral-950">
+      {shouldLoad && (
+        <video
+          src={src}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          onMouseEnter={e => e.currentTarget.play().catch(() => {})}
+          onMouseLeave={e => {
+            e.currentTarget.pause();
+            e.currentTarget.currentTime = 0;
+          }}
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+      )}
+    </div>
+  );
+}
 
 export default function Gallery() {
   const [filter, setFilter] = useState<'all' | 'photo' | 'video'>('all');
@@ -73,20 +114,8 @@ export default function Gallery() {
                   />
                 ) : (
                   <>
-                    <video
-                      src={item.src}
-                      muted
-                      loop
-                      playsInline
-                      preload="metadata"
-                      onMouseEnter={e => e.currentTarget.play()}
-                      onMouseLeave={e => {
-                        e.currentTarget.pause();
-                        e.currentTarget.currentTime = 0;
-                      }}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full flex items-center gap-1.5 border border-white/10">
+                    <LazyVideoPreview src={item.src} />
+                    <div className="absolute top-3 right-3 bg-black/65 px-2.5 py-1 rounded-full flex items-center gap-1.5 border border-white/10">
                       <Play className="w-3 h-3 fill-rose-400 text-rose-400" />
                       <span className="text-[10px] font-medium text-white tracking-wide">Video</span>
                     </div>

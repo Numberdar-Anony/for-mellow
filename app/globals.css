@@ -75,7 +75,6 @@ body {
   transition: border-color 0.3s, transform 0.3s;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
   will-change: transform;
 }
 
@@ -83,5 +82,44 @@ body {
   .sphere-card {
     width: 100px;
     height: 130px;
+  }
+}
+
+/* Lightweight GPU-only star twinkling (replaces 90+ JS animation loops) */
+@keyframes twinkleSoft {
+  0%, 100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes twinkleStarSvg {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+
+.star-twinkle {
+  animation: twinkleSoft var(--twinkle-dur, 3.5s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+.star-twinkle-svg {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkleStarSvg var(--twinkle-dur, 3s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-twinkle,
+  .star-twinkle-svg {
+    animation: none;
+    opacity: 0.7;
   }
 }

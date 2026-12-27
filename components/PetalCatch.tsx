@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { RotateCcw, Sparkles } from 'lucide-react';
 
@@ -32,8 +32,21 @@ const PETAL_WORDS: PetalWord[] = [
 ];
 
 export default function PetalCatch() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [isVisible, setIsVisible] = useState(false);
   const [caughtIds, setCaughtIds] = useState<number[]>([]);
   const [lastCaught, setLastCaught] = useState<PetalWord | null>(null);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { rootMargin: '120px', threshold: 0.05 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const unlockedCount = Math.min(NAME_LETTERS.length, caughtIds.length);
   const completed = unlockedCount >= NAME_LETTERS.length;
@@ -51,6 +64,7 @@ export default function PetalCatch() {
   return (
     <section
       id="petals"
+      ref={sectionRef}
       className="relative my-24 sm:my-32 z-10 max-w-5xl mx-auto w-full px-4 scroll-mt-24"
     >
       <div
@@ -104,9 +118,9 @@ export default function PetalCatch() {
           </div>
         </div>
 
-        {/* Drifting Petal Garden */}
+        {/* Drifting Petal Garden (only animates while near/in viewport) */}
         <div className="relative h-[300px] sm:h-[340px] rounded-2xl border border-white/5 bg-black/25 overflow-hidden">
-          {PETAL_WORDS.map((petal) => {
+          {isVisible && PETAL_WORDS.map((petal) => {
             const isCaught = caughtIds.includes(petal.id);
             return (
               <motion.button

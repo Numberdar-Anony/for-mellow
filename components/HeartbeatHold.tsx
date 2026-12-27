@@ -12,10 +12,12 @@ export default function HeartbeatHold() {
   const [progress, setProgress] = useState(0); // 0..1
   const [unlocked, setUnlocked] = useState(false);
 
+  const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const holdingRef = useRef(false);
   const progressRef = useRef(0);
   const unlockedRef = useRef(false);
+  const visibleRef = useRef(false);
 
   useEffect(() => {
     holdingRef.current = holding;
@@ -25,17 +27,14 @@ export default function HeartbeatHold() {
     unlockedRef.current = unlocked;
   }, [unlocked]);
 
-  // Animated ECG pulse wave + hold progress loop
+  // Animated ECG pulse wave + hold progress loop (pauses completely when offscreen)
   useEffect(() => {
+    const section = sectionRef.current;
     let rafId = 0;
     let last = performance.now();
     let phase = 0;
 
-    const tick = (now: number) => {
-      rafId = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-
+    const drawFrame = (dt: number) => {
       if (!unlockedRef.current) {
         if (holdingRef.current) {
           progressRef.current = Math.min(1, progressRef.current + (dt * 1000) / HOLD_MS);
@@ -61,7 +60,6 @@ export default function HeartbeatHold() {
         }
       }
 
-      // Draw live pulse wave on canvas
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
@@ -77,7 +75,6 @@ export default function HeartbeatHold() {
       phase += dt * speed;
       ctx.clearRect(0, 0, w, h);
 
-      // Subtle center guide line
       ctx.strokeStyle = 'rgba(255, 190, 215, 0.10)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -85,7 +82,37 @@ export default function HeartbeatHold() {
       ctx.lineTo(w, mid);
       ctx.stroke();
 
-      // Glowing ECG-style heartbeat waveform
+      const buildWave = () => {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 3) {
+          const nx = (x / w) * 3.0 + phase;
+          const frac = nx - Math.floor(nx);
+          let beat = 0;
+          if (frac > 0.14 && frac < 0.22) {
+            beat = Math.sin(((frac - 0.14) / 0.08) * Math.PI) * 0.28;
+          } else if (frac > 0.28 && frac < 0.34) {
+            beat = -Math.sin(((frac - 0.28) / 0.06) * Math.PI) * 0.36;
+          } else if (frac > 0.34 && frac < 0.42) {
+            beat = Math.sin(((frac - 0.34) / 0.08) * Math.PI) * 1.0;
+          } else if (frac > 0.42 && frac < 0.49) {
+            beat = -Math.sin(((frac - 0.42) / 0.07) * Math.PI) * 0.58;
+          } else if (frac > 0.56 && frac < 0.68) {
+            beat = Math.sin(((frac - 0.56) / 0.12) * Math.PI) * 0.25;
+          }
+          const edgeFade = Math.sin((x / w) * Math.PI);
+          const y = mid - beat * amp * edgeFade;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+      };
+
+      // Dual-stroke glow (much faster than canvas shadowBlur)
+      buildWave();
+      ctx.strokeStyle =
+        p > 0.6 || unlockedRef.current ? 'rgba(251, 191, 36, 0.22)' : 'rgba(244, 63, 94, 0.22)';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+
       const grad = ctx.createLinearGradient(0, 0, w, 0);
       grad.addColorStop(0, 'rgba(244, 63, 94, 0.0)');
       grad.addColorStop(0.25, 'rgba(251, 113, 133, 0.65)');
@@ -93,41 +120,39 @@ export default function HeartbeatHold() {
       grad.addColorStop(0.75, 'rgba(251, 113, 133, 0.65)');
       grad.addColorStop(1, 'rgba(244, 63, 94, 0.0)');
 
+      buildWave();
       ctx.strokeStyle = grad;
       ctx.lineWidth = 2.4;
-      ctx.shadowColor = p > 0.6 || unlockedRef.current ? 'rgba(251, 191, 36, 0.65)' : 'rgba(244, 63, 94, 0.65)';
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-
-      for (let x = 0; x <= w; x += 2) {
-        const nx = (x / w) * 3.0 + phase;
-        const frac = nx - Math.floor(nx);
-        let beat = 0;
-        // Double-peak heart waveform inside each cycle
-        if (frac > 0.14 && frac < 0.22) {
-          beat = Math.sin(((frac - 0.14) / 0.08) * Math.PI) * 0.28;
-        } else if (frac > 0.28 && frac < 0.34) {
-          beat = -Math.sin(((frac - 0.28) / 0.06) * Math.PI) * 0.36;
-        } else if (frac > 0.34 && frac < 0.42) {
-          beat = Math.sin(((frac - 0.34) / 0.08) * Math.PI) * 1.0;
-        } else if (frac > 0.42 && frac < 0.49) {
-          beat = -Math.sin(((frac - 0.42) / 0.07) * Math.PI) * 0.58;
-        } else if (frac > 0.56 && frac < 0.68) {
-          beat = Math.sin(((frac - 0.56) / 0.12) * Math.PI) * 0.25;
-        }
-
-        // Smooth edge fade
-        const edgeFade = Math.sin((x / w) * Math.PI);
-        const y = mid - beat * amp * edgeFade;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
       ctx.stroke();
-      ctx.shadowBlur = 0;
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const tick = (now: number) => {
+      if (!visibleRef.current) {
+        rafId = 0;
+        return;
+      }
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      drawFrame(dt);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visibleRef.current = entry.isIntersecting;
+        if (entry.isIntersecting && !rafId) {
+          last = performance.now();
+          rafId = requestAnimationFrame(tick);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    if (section) io.observe(section);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      io.disconnect();
+    };
   }, []);
 
   const bpm = Math.round(72 + progress * 62);
@@ -155,6 +180,7 @@ export default function HeartbeatHold() {
   return (
     <section
       id="heartbeat"
+      ref={sectionRef}
       className="relative my-24 sm:my-32 z-10 max-w-4xl mx-auto w-full px-4 scroll-mt-24"
     >
       <div

@@ -17,6 +17,8 @@ export default function PhotoSphere() {
 
   const BASE_ROTATION_SPEED = 0.22;
   const velocityX = useRef(BASE_ROTATION_SPEED);
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const isVisible = useRef(true);
   const isDragging = useRef(false);
   const last = useRef({ x: 0, y: 0 });
   const dragDistance = useRef(0);
@@ -37,15 +39,25 @@ export default function PhotoSphere() {
     window.addEventListener('pointerup', handleGlobalUp);
     window.addEventListener('touchend', handleGlobalUp);
 
+    const el = sceneRef.current;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        isVisible.current = entry.isIntersecting;
+      },
+      { threshold: 0.05 }
+    );
+    if (el) io.observe(el);
+
     return () => {
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointerup', handleGlobalUp);
       window.removeEventListener('touchend', handleGlobalUp);
+      io.disconnect();
     };
   }, []);
 
   useAnimationFrame(() => {
-    if (!mounted || activeMedia) return;
+    if (!mounted || activeMedia || !isVisible.current) return;
 
     if (isDragging.current) {
       return;
@@ -107,6 +119,7 @@ export default function PhotoSphere() {
   return (
     <>
       <div
+        ref={sceneRef}
         className="scene select-none cursor-grab active:cursor-grabbing"
         onMouseDown={e => handlePointerDown(e.clientX, e.clientY)}
         onMouseMove={e => handlePointerMove(e.clientX, e.clientY)}

@@ -147,7 +147,7 @@ export default function SkyLanterns() {
                 className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 flex flex-col items-center"
               >
                 {/* Glowing Paper Lantern Body */}
-                <div className="relative w-12 h-16 sm:w-14 sm:h-[72px] rounded-t-2xl rounded-b-lg bg-gradient-to-b from-[#ffcf87] via-[#f9943b] to-[#fff5d6] shadow-[0_0_32px_rgba(251,146,60,0.65),0_0_64px_rgba(244,63,94,0.28)] border border-amber-100/40 flex flex-col items-center justify-end pb-1.5">
+                <div className="relative w-12 h-16 sm:w-14 sm:h-[72px] rounded-t-2xl rounded-b-lg bg-gradient-to-b from-[#ffcf87] via-[#f9943b] to-[#fff5d6] shadow-[0_0_24px_rgba(251,146,60,0.5)] border border-amber-100/40 flex flex-col items-center justify-end pb-1.5">
                   <div className="absolute inset-1 rounded-t-xl rounded-b-md bg-gradient-to-t from-white/55 via-amber-200/20 to-transparent" />
                   <div className="w-2.5 h-3.5 rounded-full bg-white blur-[2px] animate-pulse" />
                 </div>
